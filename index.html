@@ -331,6 +331,21 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
 .pm-zoom { display: flex; align-items: center; gap: 10px; width: min(440px, 100%); font-size: 13px; color: var(--muted); }
 .pm-zoom input { flex: 1; accent-color: var(--violet); }
 
+/* sync button + panel */
+.btn.sync { font-size: 13px; padding-left: 12px; padding-right: 12px; }
+.btn.sync::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--muted); vertical-align: 1px; }
+.btn.sync.s-ok::before { background: #4fd18b; }
+.btn.sync.s-busy::before, .btn.sync.s-pending::before { background: var(--violet); animation: syp 1s ease-in-out infinite alternate; }
+.btn.sync.s-follow::before { background: #4fb8d1; }
+.btn.sync.s-offline::before, .btn.sync.s-error::before { background: var(--gold); }
+.btn.sync.s-error { border-color: var(--gold); color: var(--gold); }
+@keyframes syp { from { opacity: .35; } to { opacity: 1; } }
+.sy { width: min(620px, 100%); }
+.modal .sy p.sy-err { color: var(--gold); }
+.modal .sy p.sy-small { font-size: 12.5px; }
+.sy a { color: var(--violet); }
+.sy .pm-act { margin-top: 12px; }
+
 @media (max-width: 560px) { .brand { font-size: 18px; } .tab { padding: 8px 12px; } }
 </style>
 </head>
@@ -340,6 +355,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     <div class="brand">Menu Board</div>
     <div class="seg" id="stores" role="tablist"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
+    <button class="btn sync s-off" id="syncBtn" type="button" data-act="sync">Sharing off</button>
     <button class="btn" type="button" data-act="saveData" title="Save this store's menu to a file">Save data</button>
     <button class="btn" type="button" data-act="loadData" title="Load a saved menu file into this store">Load data</button>
     <input type="file" id="loadFile" accept="application/json,.json" hidden>
@@ -812,8 +828,9 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
 
   /* ---------------- saving (this computer only) ---------------- */
   function touch() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); setStatus("Saved on this computer"); }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); setStatus(SYNC.key ? "Saved. Sending to the other computers…" : "Saved on this computer"); }
     catch (e) { setStatus("Could not save in this browser. Use Save data to keep a copy.", true); }
+    queuePush();
   }
   function saveBlob(blob, name) {
     var a = document.createElement("a");
@@ -840,6 +857,292 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
       state.stores[obj.store] = next; ui.store = obj.store; prunePhotos(); render(); touch(); setStatus(next.name + " menu data loaded");
     };
     r.readAsText(file);
+  }
+
+  /* ---------------- sync between computers ----------------
+     Each store's menu lives in the GitHub repo on a separate branch ("menu-data"), so syncing never
+     rebuilds the Pages site. Files: menu/<store>.json and menu/photos/<u_key>.txt (a photo data URL).
+     Connected computers (sync key saved) pull about every 20 s and push ~2.5 s after an edit.
+     Computers without a key still follow the shared menu, read-only, from raw.githubusercontent.com.
+     Edits merge 3-way against the last synced copy, matched by id, so different people's changes
+     to different strains or fields never overwrite each other. Same field at the same moment: last save wins. */
+  var SYNC = {
+    repo: (function () {
+      var m = /^([^.]+)\.github\.io$/i.exec(location.hostname), seg = location.pathname.split("/").filter(Boolean)[0];
+      return m && seg ? m[1] + "/" + seg : "lmburleyson/GG-Menu";
+    })(),
+    branch: "menu-data", dir: "menu",
+    LS: { key: "gg-menu-sync-key", base: "gg-menu-sync-base", photos: "gg-menu-sync-photos", dirty: "gg-menu-sync-dirty" },
+    key: "", base: {}, sent: {}, dirty: {}, head: "", busy: null, again: false, timer: null, poll: null,
+    mode: "off", err: "", last: 0, needRender: false, failedPhotos: {}
+  };
+  function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function stable(x) {
+    if (Array.isArray(x)) return "[" + x.map(stable).join(",") + "]";
+    if (x && typeof x === "object") return "{" + Object.keys(x).sort().filter(function (k) { return x[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ":" + stable(x[k]); }).join(",") + "}";
+    return String(JSON.stringify(x));
+  }
+  function same(a, b) { return stable(a) === stable(b); }
+  function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+  function idList(a) { return Array.isArray(a) && a.every(function (x) { return isObj(x) && x.id; }); }
+  function idMap(a) { var m = {}; (idList(a) ? a : []).forEach(function (x) { m[x.id] = x; }); return m; }
+  /* base = last copy both sides agreed on, mine = this computer, theirs = the shared copy */
+  function merge3(base, mine, theirs) {
+    if (same(mine, theirs)) return clone(mine);
+    if (same(mine, base)) return clone(theirs);
+    if (same(theirs, base)) return clone(mine);
+    if (isObj(mine) && isObj(theirs)) {
+      var b = isObj(base) ? base : {}, out = {};
+      Object.keys(Object.assign({}, b, theirs, mine)).forEach(function (k) { var v = merge3(b[k], mine[k], theirs[k]); if (v !== undefined) out[k] = v; });
+      return out;
+    }
+    if (idList(mine) && idList(theirs)) {
+      var bm = idMap(base), mm = idMap(mine), tm = idMap(theirs), res = [];
+      mine.forEach(function (x) {
+        if (tm[x.id]) res.push(merge3(bm[x.id], x, tm[x.id]));
+        else if (!bm[x.id] || !same(x, bm[x.id])) res.push(clone(x));   /* added here, or changed here after being removed there */
+      });
+      theirs.forEach(function (x, idx) {
+        if (mm[x.id]) return;
+        if (bm[x.id] && same(x, bm[x.id])) return;                       /* removed here */
+        var at = 0;
+        for (var j = idx - 1; j >= 0; j--) { var p = -1; for (var q = 0; q < res.length; q++) if (res[q].id === theirs[j].id) { p = q; break; } if (p >= 0) { at = p + 1; break; } }
+        res.splice(at, 0, clone(x));                                      /* added there: keep its place */
+      });
+      return res;
+    }
+    return clone(mine);  /* the same value changed on both: this computer's newer edit wins */
+  }
+  function b64enc(str) { var u = new TextEncoder().encode(str), s = ""; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  function b64dec(b) { var bin = atob(String(b).replace(/\s/g, "")), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  function syncLoadMeta() {
+    try {
+      SYNC.key = localStorage.getItem(SYNC.LS.key) || "";
+      SYNC.base = JSON.parse(localStorage.getItem(SYNC.LS.base) || "{}") || {};
+      SYNC.sent = JSON.parse(localStorage.getItem(SYNC.LS.photos) || "{}") || {};
+      SYNC.dirty = JSON.parse(localStorage.getItem(SYNC.LS.dirty) || "{}") || {};
+    } catch (e) {}
+  }
+  function syncSaveMeta() {
+    try {
+      localStorage.setItem(SYNC.LS.base, JSON.stringify(SYNC.base));
+      localStorage.setItem(SYNC.LS.photos, JSON.stringify(SYNC.sent));
+      localStorage.setItem(SYNC.LS.dirty, JSON.stringify(SYNC.dirty));
+    } catch (e) {}
+  }
+  function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+  function gh(path, o) {
+    o = o || {};
+    var h = { Accept: o.raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" };
+    if (SYNC.key) h.Authorization = "Bearer " + SYNC.key;
+    if (o.body) h["Content-Type"] = "application/json";
+    return fetch("https://api.github.com/repos/" + SYNC.repo + path, { method: o.method || "GET", headers: h, body: o.body ? JSON.stringify(o.body) : undefined, cache: "no-store" })
+      .then(function (r) {
+        if (o.ok404 && r.status === 404) return null;
+        if (!r.ok) { var e = new Error("GitHub said " + r.status); e.status = r.status; throw e; }
+        return o.raw ? r.text() : r.json();
+      });
+  }
+  function rawGet(path) {
+    if (SYNC.key) return gh("/contents/" + path + "?ref=" + SYNC.branch, { raw: true, ok404: true });
+    return fetch("https://raw.githubusercontent.com/" + SYNC.repo + "/" + SYNC.branch + "/" + path, { cache: "no-store" })
+      .then(function (r) { if (r.status === 404) return null; if (!r.ok) { var e = new Error("GitHub said " + r.status); e.status = r.status; throw e; } return r.text(); });
+  }
+  function storePath(k) { return SYNC.dir + "/" + k + ".json"; }
+  function photoPath(k) { return SYNC.dir + "/photos/" + k + ".txt"; }
+  function ensureBranch() {
+    return gh("/git/ref/heads/" + SYNC.branch, { ok404: true }).then(function (r) {
+      if (r) return r.object.sha;
+      return gh("").then(function (repo) { return gh("/git/ref/heads/" + repo.default_branch); })
+        .then(function (d) { return gh("/git/refs", { method: "POST", body: { ref: "refs/heads/" + SYNC.branch, sha: d.object.sha } }); })
+        .then(function (n) { return n.object.sha; });
+    });
+  }
+  function fetchStore(k) {
+    function wrap(sha, txt) { var o = JSON.parse(txt); return { sha: sha, data: o.data, rev: +o.rev || 0 }; }
+    if (!SYNC.key) return rawGet(storePath(k)).then(function (t) { return t ? wrap("", t) : null; });
+    return gh("/contents/" + storePath(k) + "?ref=" + SYNC.branch, { ok404: true })
+      .then(function (j) { return j ? wrap(j.sha, b64dec(j.content)) : null; });
+  }
+  /* bring the shared copy of store k into this computer; returns true if this computer's menu changed */
+  function applyRemote(k, remote) {
+    var def = makeDefault().stores[k], mine = state.stores[k], b = SYNC.base[k];
+    var merged = b && b.data ? merge3(b.data, mine, remote.data) : clone(remote.data);  /* first time here: the shared menu wins */
+    var n = normStore(clone(merged), def);
+    if (!n) return false;
+    var changed = !same(n, mine);
+    state.stores[k] = n;
+    SYNC.base[k] = { sha: remote.sha, data: clone(remote.data), rev: remote.rev };
+    if (SYNC.key && !same(n, remote.data)) SYNC.dirty[k] = 1; else delete SYNC.dirty[k];
+    return changed;
+  }
+  function uploadPhotos(data) {
+    var keys = [];
+    data.tvs.forEach(function (t) { t.sections.forEach(function (sc) { sc.items.forEach(function (i) {
+      if (/^u_/.test(i.photo) && UPH[i.photo] && !SYNC.sent[i.photo] && keys.indexOf(i.photo) < 0) keys.push(i.photo);
+    }); }); });
+    return keys.reduce(function (p, key) {
+      return p.then(function () {
+        return gh("/contents/" + photoPath(key), { method: "PUT", body: { message: "Photo " + key, content: b64enc(UPH[key]), branch: SYNC.branch } })
+          .catch(function (e) { if (e.status !== 422) throw e; })   /* 422: it is already there */
+          .then(function () { SYNC.sent[key] = 1; syncSaveMeta(); });
+      });
+    }, Promise.resolve());
+  }
+  function fetchPhotos() {
+    var need = Object.keys(usedPhotos()).filter(function (k) { return /^u_/.test(k) && !UPH[k] && !SYNC.failedPhotos[k]; }), got = 0;
+    return need.reduce(function (p, key) {
+      return p.then(function () {
+        return rawGet(photoPath(key)).then(function (txt) {
+          if (txt && /^data:image\/(jpeg|png|webp);base64,/.test(txt)) { putPhoto(key, txt); SYNC.sent[key] = 1; got++; }
+          else SYNC.failedPhotos[key] = 1;
+        }).catch(function () {});
+      });
+    }, Promise.resolve()).then(function () { if (got) { syncSaveMeta(); refreshView(); } });
+  }
+  function pushStore(k, tries) {
+    tries = tries || 0;
+    var data = clone(state.stores[k]), b = SYNC.base[k], rev = ((b && b.rev) || 0) + 1;
+    return uploadPhotos(data).then(function () {
+      var body = { message: data.name + " menu update", content: b64enc(JSON.stringify({ v: 3, store: k, rev: rev, at: new Date().toISOString(), data: data })), branch: SYNC.branch };
+      if (b && b.sha) body.sha = b.sha;
+      return gh("/contents/" + storePath(k), { method: "PUT", body: body });
+    }).then(function (j) {
+      SYNC.base[k] = { sha: j.content.sha, data: data, rev: rev };
+      if (same(state.stores[k], data)) delete SYNC.dirty[k];   /* edits typed during the send go next time */
+      syncSaveMeta();
+    }, function (e) {
+      if ((e.status === 409 || e.status === 422) && tries < 3) {
+        /* someone else saved this store first: merge their copy in, then send again */
+        return fetchStore(k).then(function (r) {
+          if (r) { if (applyRemote(k, r)) { saveLocal(); refreshView(); } }
+          else if (SYNC.base[k]) SYNC.base[k].sha = "";
+          return pushStore(k, tries + 1);
+        });
+      }
+      throw e;
+    });
+  }
+  function syncOnce() {
+    if (!SYNC.key) {
+      var changed = false;
+      return Promise.all(STORE_ORDER.map(function (k) {
+        return fetchStore(k).then(function (r) {
+          var b = SYNC.base[k];
+          if (r && (!b || (!same(b.data, r.data) && r.rev >= (b.rev || 0)))) changed = applyRemote(k, r) || changed;   /* older copy (cache): skip */
+        });
+      })).then(function () { syncSaveMeta(); if (changed) { saveLocal(); refreshView(); } return fetchPhotos(); });
+    }
+    return ensureBranch().then(function (head) {
+      var stores = head !== SYNC.head ? STORE_ORDER : [];
+      return Promise.all(stores.map(function (k) { return fetchStore(k).then(function (r) { return { k: k, r: r }; }); })).then(function (list) {
+        var changed = false;
+        list.forEach(function (x) {
+          if (!x.r) { SYNC.dirty[x.k] = 1; if (SYNC.base[x.k]) SYNC.base[x.k].sha = ""; return; }   /* not shared yet: share this computer's copy */
+          var b = SYNC.base[x.k];
+          if (!b || (b.sha !== x.r.sha && x.r.rev >= (b.rev || 0))) changed = applyRemote(x.k, x.r) || changed;   /* older copy (cache): skip */
+        });
+        SYNC.head = head; syncSaveMeta();
+        if (changed) { saveLocal(); refreshView(); }
+        return STORE_ORDER.filter(function (k) { return SYNC.dirty[k]; }).reduce(function (p, k) { return p.then(function () { return pushStore(k); }); }, Promise.resolve());
+      });
+    }).then(fetchPhotos);
+  }
+  function syncNow() {
+    if (SYNC.busy) { SYNC.again = true; return SYNC.busy; }
+    if (SYNC.key) setSyncMode("busy");
+    SYNC.busy = syncOnce().then(function () {
+      SYNC.err = ""; SYNC.last = Date.now();
+      if (SYNC.key && /^(Getting the latest|This computer is now connected)/.test($("#status").textContent)) setStatus("Up to date with the other computers.");
+      setSyncMode(SYNC.key ? (Object.keys(SYNC.dirty).length ? "pending" : "ok") : (SYNC.base.clt || SYNC.base.salem || SYNC.base.moore ? "follow" : "off"));
+    }, function (e) {
+      SYNC.err = e && e.status === 401 ? "GitHub did not accept the sync key. It may have been deleted or mistyped."
+        : e && (e.status === 403 || e.status === 404) && SYNC.key ? "The sync key can't reach the " + SYNC.repo + " repo. Check that it has Contents: Read and write for that repo."
+        : e && e.status ? e.message : "Can't reach GitHub right now (offline?). Changes are saved here and will send when it's back.";
+      setSyncMode(SYNC.key ? (e && e.status ? "error" : "offline") : "off");
+    }).then(function () {
+      SYNC.busy = null;
+      if (SYNC.again) { SYNC.again = false; syncNow(); }
+    });
+    return SYNC.busy;
+  }
+  function queuePush() {
+    if (!SYNC.key) return;
+    SYNC.dirty[ui.store] = 1; syncSaveMeta(); setSyncMode("pending");
+    clearTimeout(SYNC.timer); SYNC.timer = setTimeout(syncNow, 2500);
+  }
+  function startPolling() {
+    clearInterval(SYNC.poll);
+    SYNC.poll = setInterval(function () { if (document.visibilityState === "visible") syncNow(); }, SYNC.key ? 20000 : 90000);
+  }
+  /* re-draw after an update arrives, but never under someone's fingers */
+  function busyEditing() {
+    var a = document.activeElement;
+    return !!(pick || $("#modal") || exporting || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && $("#view").contains(a)));
+  }
+  function refreshView() {
+    if (busyEditing()) { SYNC.needRender = true; return; }
+    SYNC.needRender = false;
+    var y = window.scrollY; render(); window.scrollTo(0, y);
+  }
+  document.addEventListener("focusout", function () { if (SYNC.needRender) setTimeout(function () { if (SYNC.needRender && !busyEditing()) refreshView(); }, 80); });
+  function setSyncMode(m) {
+    SYNC.mode = m;
+    var b = $("#syncBtn"); if (!b) return;
+    var t = new Date(SYNC.last), hm = SYNC.last ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    var map = {
+      off: ["Sharing off", "This computer is not sharing. Tap to connect it."],
+      follow: ["Getting updates", "This computer gets the shared menu but can't send changes. Tap to connect it."],
+      busy: ["Syncing…", "Checking for updates"],
+      pending: ["Sending…", "Sending your changes to the other computers"],
+      ok: ["Synced " + hm, "Up to date with every connected computer"],
+      offline: ["Offline", SYNC.err],
+      error: ["Sync problem", SYNC.err]
+    }[m] || ["Sync", ""];
+    b.textContent = map[0]; b.title = map[1]; b.className = "btn sync s-" + m;
+    var mo = $("#smodal"), kin = $("#syKey");
+    if (mo && !(kin && kin.value)) showSyncPanel();
+  }
+  function setupLink() { return location.origin + location.pathname + "#sync=" + encodeURIComponent(SYNC.key); }
+  function showSyncPanel() {
+    var m = $("#smodal");
+    if (!m) { m = document.createElement("div"); m.className = "modal pm"; m.id = "smodal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Sharing between computers"); document.body.appendChild(m); }
+    var h = '<div class="pm-box sy"><div class="pm-h">Sharing between computers<button class="btn small" type="button" data-act="syClose">Close</button></div>';
+    if (SYNC.key) {
+      h += "<p>This computer is <b>connected</b>. Changes here go to every connected computer within about 20 seconds, and changes from them show up here on their own.</p>" +
+        (SYNC.err ? '<p class="sy-err">' + esc(SYNC.err) + "</p>" : "") +
+        "<p>To connect another work computer, send it this setup link and open it there once. Treat the link like a password: anyone with it can change the menus.</p>" +
+        '<div class="pm-act"><button class="btn primary" type="button" data-act="syCopy">Copy setup link</button><button class="btn" type="button" data-act="syNow">Sync now</button>' +
+        '<button class="btn danger" type="button" data-act="syOff" data-confirm="1">Disconnect this computer</button></div>' +
+        '<p class="sy-small">Shared in the <b>' + esc(SYNC.repo) + "</b> repo, branch <b>" + SYNC.branch + "</b>. Last synced " + (SYNC.last ? new Date(SYNC.last).toLocaleString() : "not yet") + ".</p>";
+    } else {
+      h += (SYNC.mode === "follow" ? "<p>This computer <b>gets updates</b> from the shared menu, but its own changes stay here. Connect it so its changes are shared too.</p>" : "<p>Connect this computer so menu changes are shared with every other connected computer automatically.</p>") +
+        "<p>The easiest way: open the <b>setup link</b> from a computer that is already connected. Or paste the sync key here:</p>" +
+        '<div class="pm-act"><input class="in" id="syKey" type="password" autocomplete="off" spellcheck="false" placeholder="Sync key (starts with github_pat_)" style="flex:1;min-width:240px"><button class="btn primary" type="button" data-act="syConnect">Connect</button></div>' +
+        (SYNC.err ? '<p class="sy-err">' + esc(SYNC.err) + "</p>" : "") +
+        '<p class="sy-small">Making the key (once, on GitHub): <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">new fine-grained token</a>, Expiration: No expiration, Repository access: Only select repositories → ' + esc(SYNC.repo.split("/")[1]) + ", Repository permissions → Contents: Read and write. Generate, copy, paste above.</p>";
+    }
+    m.innerHTML = h + "</div>";
+  }
+  function connectKey(k) {
+    k = String(k || "").trim(); if (!k) return Promise.resolve(false);
+    SYNC.key = k; SYNC.head = ""; SYNC.err = "";
+    try { localStorage.setItem(SYNC.LS.key, k); } catch (e) {}
+    startPolling();
+    return syncNow().then(function () {
+      if (SYNC.mode === "error") {   /* GitHub turned the key down: don't keep it */
+        SYNC.key = ""; SYNC.head = ""; SYNC.dirty = {};
+        try { localStorage.removeItem(SYNC.LS.key); } catch (e) {}
+        syncSaveMeta(); startPolling(); setSyncMode("off");
+        return false;
+      }
+      return !SYNC.err;
+    });
+  }
+  function disconnect() {
+    SYNC.key = ""; SYNC.head = ""; SYNC.dirty = {};
+    try { localStorage.removeItem(SYNC.LS.key); } catch (e) {}
+    syncSaveMeta(); startPolling(); setSyncMode("off"); syncNow();
   }
 
   /* ---------------- export ---------------- */
@@ -942,7 +1245,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   }
   function tvOfSec(sc) { var s = curStore(); for (var i = 0; i < s.tvs.length; i++) if (s.tvs[i].sections.indexOf(sc) >= 0) return s.tvs[i]; return null; }
   function pickerItem() { if (!pick) return null; var sc = findSec(pick.sid), i = sc && findItem(sc, pick.iid); return i ? { sc: sc, i: i, tv: tvOfSec(sc) } : null; }
-  function closePicker() { var m = $("#pmodal"); if (m) m.remove(); pick = null; }
+  function closePicker() { var m = $("#pmodal"); if (m) m.remove(); pick = null; if (SYNC.needRender) refreshView(); }
   function setPhoto(key) {
     var x = pickerItem(); if (!x) { closePicker(); return; }
     var y = window.scrollY;
@@ -1044,6 +1347,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   var armTimers = new WeakMap();
   document.addEventListener("click", function (e) {
     if (e.target.id === "pmodal") { closePicker(); return; }
+    if (e.target.id === "smodal") { e.target.remove(); return; }
     var t = e.target.closest("[data-act]"); if (!t) return;
     var act = t.dataset.act;
     if (act === "photo") { openPicker(t.dataset.sid, t.dataset.iid); return; }
@@ -1052,6 +1356,20 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     if (act === "pmPick") { setPhoto(t.dataset.key); return; }
     if (act === "pmNone") { setPhoto(""); return; }
     if (act === "pmUse") { useCrop(); return; }
+    if (act === "sync") { showSyncPanel(); return; }
+    if (act === "syClose") { var sm = $("#smodal"); if (sm) sm.remove(); return; }
+    if (act === "syNow") { SYNC.head = ""; syncNow(); return; }
+    if (act === "syCopy") {
+      var link = setupLink();
+      (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { setStatus("Setup link copied. Open it once on the other work computer."); },
+        function () { window.prompt("Copy this setup link:", link); });
+      return;
+    }
+    if (act === "syConnect") {
+      var kv = $("#syKey") && $("#syKey").value; t.disabled = true; t.textContent = "Connecting…";
+      connectKey(kv).then(function (ok) { if (ok) setStatus("This computer is connected. Menu changes now sync on their own."); if ($("#syKey")) $("#syKey").value = ""; showSyncPanel(); });
+      return;
+    }
     if (act === "pmBack") { if (pick && pick.crop) URL.revokeObjectURL(pick.crop.url); openPicker(pick.sid, pick.iid); return; }
     if (t.dataset.confirm) {
       if (!t.hasAttribute("data-armed")) {
@@ -1061,6 +1379,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
       }
       clearTimeout(armTimers.get(t));
     }
+    if (act === "syOff") { disconnect(); setStatus("This computer is disconnected. Its changes stay here only."); return; }
     var sc = t.dataset.sid ? findSec(t.dataset.sid) : null;
     var scrollY = window.scrollY, changed = true;
     if (act === "store") { ui.store = t.dataset.store; render(); window.scrollTo(0, 0); return; }
@@ -1106,7 +1425,14 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     if (e.target.id === "loadFile" && e.target.files[0]) { loadData(e.target.files[0]); e.target.value = ""; }
     if (e.target.id === "pmFile" && e.target.files[0]) { startCrop(e.target.files[0]); e.target.value = ""; }
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pick) closePicker(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && pick) closePicker();
+    else if (e.key === "Escape" && $("#smodal")) $("#smodal").remove();
+    if (e.key === "Enter" && e.target.id === "syKey") { var c = document.querySelector('[data-act="syConnect"]'); if (c) c.click(); }
+  });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") syncNow(); });
+  window.addEventListener("online", function () { syncNow(); });
+  window.addEventListener("beforeunload", function (e) { if (SYNC.key && SYNC.mode === "pending" && navigator.onLine) { syncNow(); e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("resize", fitPreview);
 
   /* ---------------- boot ---------------- */
@@ -1114,10 +1440,21 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     var saved = localStorage.getItem(LS_KEY);
     if (saved) { var p = normalize(JSON.parse(saved)); if (p) state = p; }
   } catch (e) {}
+  syncLoadMeta();
+  var hashKey = /^#sync=(.+)$/.exec(location.hash);
+  if (hashKey) {   /* setup link: save the key, then take it out of the address bar */
+    SYNC.key = decodeURIComponent(hashKey[1]).trim();
+    try { localStorage.setItem(SYNC.LS.key, SYNC.key); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   render();
-  setStatus("Changes are saved on this computer. Use Save data to move a store's menu to another one.");
-  pdbLoadAll().then(function (all) { var n = Object.keys(all).length; Object.assign(UPH, all); if (n) render(); }).catch(function () {});
-  window.__menu = { posterHTML: posterHTML, state: function () { return state; }, ui: ui, render: render, exportOne: exportOne, renderPng: renderPng };
+  setSyncMode(SYNC.key ? "busy" : "off");
+  setStatus(SYNC.key ? (hashKey ? "This computer is now connected. Getting the shared menu…" : "Getting the latest menu…") : "Changes are saved on this computer.");
+  /* photos first (sending needs them), then start syncing */
+  pdbLoadAll().then(function (all) { var n = Object.keys(all).length; Object.assign(UPH, all); if (n) render(); }).catch(function () {})
+    .then(function () { startPolling(); return syncNow(); })
+    .then(function () { if (SYNC.key && !SYNC.err) setStatus(hashKey ? "This computer is connected. Menu changes now sync on their own." : "Up to date with the other computers."); });
+  window.__menu = { posterHTML: posterHTML, state: function () { return state; }, ui: ui, render: render, exportOne: exportOne, renderPng: renderPng, sync: SYNC, syncNow: syncNow, merge3: merge3 };
 })();
 </script>
 </body>
