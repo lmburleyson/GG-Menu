@@ -393,6 +393,11 @@ body.mgr #status, body.mgr #stores, body.mgr #tabs, body.mgr #syncBtn, body.mgr 
   .ord-card .big { color: #080 !important; } .ord-card .big.has { color: #c00 !important; }
 }
 
+/* page credit (not on the TV images) */
+.credit { text-align: center; font-size: 12px; color: var(--muted); opacity: .75; padding: 0 16px 28px; margin-top: -60px; }
+.credit span { color: #ff7a9a; }
+@media print { .credit { color: #777 !important; margin-top: 16px; } }
+
 @media (max-width: 560px) { .brand { font-size: 18px; } .tab { padding: 8px 12px; } .ord-t th, .ord-t td { padding: 8px 7px; font-size: 14px; } }
 </style>
 </head>
@@ -412,6 +417,7 @@ body.mgr #status, body.mgr #stores, body.mgr #tabs, body.mgr #syncBtn, body.mgr 
   </div>
 </div>
 <div class="wrap" id="view"></div>
+<footer class="credit">Made with <span aria-label="love">♥</span> by Landyn · © 2026</footer>
 
 <script>
 (function () {
