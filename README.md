@@ -26,29 +26,37 @@ Everything lives in one file, `index.html`. There is nothing to install and no s
 
 Images are 1920 x 1080 (TV size).
 
-## Sharing between computers (automatic)
+## What's out (for managers)
 
-Connected computers share every change on their own: stock, types, flavor lines, new strains, photos and prices. Changes show up on the other connected computers within about 20 seconds. The button at the top shows the state: **Synced**, **Sending…**, **Offline** (changes wait and send when the internet is back), or **Sharing off**.
+Open **https://lmburleyson.github.io/GG-Menu/#order** on any computer or phone. No key or setup needed, and nothing on it can be changed.
 
-**One-time setup**
+- One card per store with how many strains are sold out and when that store's menu last changed.
+- A table of every sold-out strain, grouped by Hash holes, Pre-rolls, Gold label, Flower (3.5g) and 1 gram bags, with **Out / In** for each store (– means that store doesn't carry it). **Show every strain** lists in-stock ones too.
+- **Copy list** copies a plain-text sold-out list per store to paste into a text or email. **Print** gives a clean white page.
+- It refreshes on its own every 2 minutes, or tap **Refresh**.
+- It's only as current as the store computers: stock shows up here after someone taps **Sold out** on a connected store computer.
 
-1. On GitHub, make a sync key: go to https://github.com/settings/personal-access-tokens/new
-   - Token name: `GG Menu sync`
-   - Expiration: **No expiration**
-   - Repository access: **Only select repositories** → **GG-Menu**
-   - Repository permissions → **Contents: Read and write**
-   - Click **Generate token** and copy it (it starts with `github_pat_`).
-2. On **your** computer first (the one with the up-to-date menus), open the site, click **Sharing off**, paste the key, click **Connect**. This puts your menus online as the shared copy.
-3. Click the button again → **Copy setup link**. Open that link once on each work computer. That's it; nothing else to do on those computers.
+The same view is the **What's out** tab in the editor, with a **Copy manager link** button.
 
-**Good to know about sharing**
+## Syncing between store computers
 
-- The setup link and the key work like a password. Anyone with them can change the menus (and the files in the GG-Menu repo). Don't post them publicly. If one leaks, delete the key on GitHub and make a new one.
-- The first time a computer connects, it switches to the shared menu (its old local edits are replaced).
-- Computers that never opened the setup link still *receive* updates (can take up to ~5 minutes), but their own changes stay on that computer.
-- Two people can edit the same store at the same time; their changes merge. Only if both change the exact same thing at the same moment does the later one win.
-- **Reset** now resets that store for everyone.
-- The shared data lives in the repo on a separate branch called `menu-data`, so syncing never rebuilds or changes the website itself. Don't delete that branch.
+Syncing computers share every change on their own: stock, types, flavor lines, new strains, photos and prices, within about 20 seconds. The button at the top shows **Synced**, **Sending…**, **Offline**, **Updates only** or **Not syncing**.
+
+**Store computers: type the store password once.** When the site opens on a computer that isn't syncing, it asks for the store password. Type it and tap **Start syncing**. That computer syncs from then on, and won't ask again.
+- Capital letters and extra spaces don't matter.
+- Tap **Not now** to skip. The computer still gets menu updates, but changes made on it stay on that computer. It asks again the next time the browser is opened, or tap **Not syncing** / **Updates only** at the top any time.
+
+**Setting or changing the store password** (from a computer that's already syncing): tap **Synced** at the top → **Store password** → type it → **Set password** / **Change password**. Use at least 8 characters and something hard to guess, like three words. Changing it doesn't stop computers that already sync; it only changes what new computers type.
+
+**Good to know about syncing**
+
+- Anyone who knows the store password can change the menus, so share it only with staff.
+- The password locks the sync key, and the locked copy is kept in the repo. Without the password the key can't be read, which is why a hard-to-guess password matters.
+- If the GitHub key is ever deleted or replaced, syncing computers stop and ask for the password again. Connect one computer with the new key (**Not syncing** → *Use a sync key instead*), then set the store password again from it.
+- The first time a brand-new computer syncs, it switches to the shared menu.
+- Two people can edit the same store at once; their changes merge. Only if both change the exact same thing at the same moment does the later one win.
+- **Reset** resets that store for every computer.
+- The shared data lives on a separate branch of the repo called `menu-data`, so syncing never rebuilds the website. Don't delete that branch.
 
 ## Good to know
 

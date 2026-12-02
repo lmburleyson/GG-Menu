@@ -345,8 +345,55 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
 .modal .sy p.sy-small { font-size: 12.5px; }
 .sy a { color: var(--violet); }
 .sy .pm-act { margin-top: 12px; }
+.sy-sec { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.02); }
+.modal .sy .sy-sec p { margin-top: 6px; }
+.modal .sy p.sy-ok { color: #4fd18b; }
+.sy-adv { margin-top: 16px; font-size: 13px; color: var(--muted); }
+.sy-adv summary { cursor: pointer; }
 
-@media (max-width: 560px) { .brand { font-size: 18px; } .tab { padding: 8px 12px; } }
+/* What's out (order list) */
+.ord-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.ord-top .lede { max-width: 62ch; }
+.ord-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.ord-note { font-size: 13px; color: var(--muted); margin: 6px 0 16px; }
+.ord-note.warn { color: var(--gold); }
+.ord-stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.ord-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; }
+.ord-card .nm { grid-column: 1 / -1; font-family: var(--display); font-weight: 800; font-size: 18px; margin-bottom: 4px; }
+.ord-card .big { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; color: #4fd18b; }
+.ord-card .big.has { color: #ff7a7a; }
+.ord-card .lb { color: var(--muted); font-size: 14px; }
+.ord-card small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+.ord-tog { margin: 0 0 10px; }
+.ord-tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.ord-t { width: 100%; border-collapse: collapse; font-size: 15px; }
+.ord-t th, .ord-t td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.ord-t thead th { background: var(--panel); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; }
+.ord-t th:first-child, .ord-t td.sn { text-align: left; }
+.ord-t td.sn { white-space: normal; font-weight: 600; }
+.ord-t tr.g th { text-align: left; background: rgba(255,255,255,.03); font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--gold); text-transform: none; letter-spacing: .01em; }
+.ord-t .c-out { color: #ff7a7a; font-weight: 800; }
+.ord-t .c-in { color: #4fd18b; }
+.ord-t .c-na { color: var(--muted); opacity: .6; }
+.tyb { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #cfcbe8; margin-left: 6px; }
+.tyb.ty-s { color: #ffb45e; } .tyb.ty-i { color: #b9a6ff; } .tyb.ty-h { color: #74e3a6; }
+.ord-empty { padding: 30px; text-align: center; color: #4fd18b; font-weight: 700; border: 1px solid var(--line); border-radius: 12px; }
+/* manager link (#order): stock view only, nothing to edit */
+body.mgr #status, body.mgr #stores, body.mgr #tabs, body.mgr #syncBtn, body.mgr [data-act="saveData"], body.mgr [data-act="loadData"], body.mgr #exportOne, body.mgr #exportBtn { display: none !important; }
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .bar, .ord-act, .ord-tog, .ord-note { display: none !important; }
+  .wrap { max-width: none; padding: 0; }
+  .lede, .ord-card .lb, .ord-card small, .ord-t thead th { color: #333 !important; }
+  .ord-card, .ord-tw { border-color: #bbb; background: #fff; }
+  .ord-t th, .ord-t td { border-color: #ccc; color: #000; }
+  .ord-t thead th, .ord-t tr.g th { background: #f2f2f2 !important; color: #000 !important; }
+  .ord-t .c-out { color: #c00 !important; } .ord-t .c-in { color: #080 !important; }
+  .tyb { color: #555 !important; }
+  .ord-card .big { color: #080 !important; } .ord-card .big.has { color: #c00 !important; }
+}
+
+@media (max-width: 560px) { .brand { font-size: 18px; } .tab { padding: 8px 12px; } .ord-t th, .ord-t td { padding: 8px 7px; font-size: 14px; } }
 </style>
 </head>
 <body>
@@ -355,7 +402,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     <div class="brand">Menu Board</div>
     <div class="seg" id="stores" role="tablist"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
-    <button class="btn sync s-off" id="syncBtn" type="button" data-act="sync">Sharing off</button>
+    <button class="btn sync s-off" id="syncBtn" type="button" data-act="sync">Not syncing</button>
     <button class="btn" type="button" data-act="saveData" title="Save this store's menu to a file">Save data</button>
     <button class="btn" type="button" data-act="loadData" title="Load a saved menu file into this store">Load data</button>
     <input type="file" id="loadFile" accept="application/json,.json" hidden>
@@ -559,7 +606,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   function btns(list, cur, act, attr) { return list.map(function (x) { return '<button class="tab" role="tab" type="button" data-act="' + act + '" data-' + attr + '="' + x[0] + '" aria-selected="' + (cur === x[0]) + '">' + esc(x[1]) + "</button>"; }).join(""); }
   function renderBar() {
     $("#stores").innerHTML = btns(STORE_ORDER.map(function (k) { return [k, state.stores[k].name]; }), ui.store, "store", "store");
-    $("#tabs").innerHTML = btns([["stock", "Stock"], ["edit", "Edit menu"], ["preview", "Preview"]], ui.tab, "tab", "tab");
+    $("#tabs").innerHTML = btns([["stock", "Stock"], ["edit", "Edit menu"], ["preview", "Preview"], ["order", "What's out"]], ui.tab, "tab", "tab");
     var multi = curStore().tvs.length > 1;
     $("#exportOne").hidden = !multi;
     $("#exportBtn").textContent = multi ? "Export all " + curStore().tvs.length + " TVs" : "Export PNG";
@@ -822,6 +869,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   }
   function render() {
     renderBar();
+    if (ui.tab === "order") { $("#view").innerHTML = viewOrder(); if (!REPORT.loaded || Date.now() - REPORT.t > 30000) loadReport(); return; }
     $("#view").innerHTML = ui.tab === "stock" ? viewStock() : ui.tab === "edit" ? viewEdit() : viewPreview();
     if (ui.tab === "preview") { fitPreview(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPreview); }
   }
@@ -1059,6 +1107,16 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
       SYNC.err = e && e.status === 401 ? "GitHub did not accept the sync key. It may have been deleted or mistyped."
         : e && (e.status === 403 || e.status === 404) && SYNC.key ? "The sync key can't reach the " + SYNC.repo + " repo. Check that it has Contents: Read and write for that repo."
         : e && e.status ? e.message : "Can't reach GitHub right now (offline?). Changes are saved here and will send when it's back.";
+      if (e && e.status === 401 && SYNC.key && !SYNC.connecting) {
+        SYNC.key = ""; SYNC.head = ""; SYNC.dirty = {};
+        try { localStorage.removeItem(SYNC.LS.key); } catch (x) {}
+        syncSaveMeta(); startPolling();
+        SYNC.err = "This computer stopped syncing because its sync key no longer works. Enter the store password to start again.";
+        setSyncMode("off");
+        try { sessionStorage.removeItem("gg-menu-pw-later"); } catch (x) {}
+        setTimeout(maybePrompt, 50);
+        return;
+      }
       setSyncMode(SYNC.key ? (e && e.status ? "error" : "offline") : "off");
     }).then(function () {
       SYNC.busy = null;
@@ -1091,8 +1149,8 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     var b = $("#syncBtn"); if (!b) return;
     var t = new Date(SYNC.last), hm = SYNC.last ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     var map = {
-      off: ["Sharing off", "This computer is not sharing. Tap to connect it."],
-      follow: ["Getting updates", "This computer gets the shared menu but can't send changes. Tap to connect it."],
+      off: ["Not syncing", "Changes here stay on this computer. Tap to enter the store password."],
+      follow: ["Updates only", "This computer gets menu updates, but its changes stay here. Tap to enter the store password."],
       busy: ["Syncing…", "Checking for updates"],
       pending: ["Sending…", "Sending your changes to the other computers"],
       ok: ["Synced " + hm, "Up to date with every connected computer"],
@@ -1100,37 +1158,106 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
       error: ["Sync problem", SYNC.err]
     }[m] || ["Sync", ""];
     b.textContent = map[0]; b.title = map[1]; b.className = "btn sync s-" + m;
-    var mo = $("#smodal"), kin = $("#syKey");
-    if (mo && !(kin && kin.value)) showSyncPanel();
+    var mo = $("#smodal");
+    if (mo && ![].some.call(mo.querySelectorAll("input"), function (i) { return i.value || i === document.activeElement; }) && !mo.querySelector("details[open]") && !SYNC.unlocking) showSyncPanel();
   }
   function setupLink() { return location.origin + location.pathname + "#sync=" + encodeURIComponent(SYNC.key); }
-  function showSyncPanel() {
+
+  /* ---------------- store password ----------------
+     The sync key is locked with the store password (PBKDF2-SHA256 + AES-GCM) and kept in the repo as
+     menu/lock.json. Typing the password on a computer unlocks the key there and connects it.
+     Passwords ignore case and extra spaces so they are easy to say out loud. */
+  var LOCK = { obj: null, loaded: false, iter: 600000 };
+  function normPw(p) { return String(p || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function bytesB64(u) { var s = ""; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function b64Bytes(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function pwKey(pw, salt, iter) {
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(normPw(pw)), "PBKDF2", false, ["deriveKey"])
+      .then(function (k) { return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); });
+  }
+  function lockMake(pw, token) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return pwKey(pw, salt, LOCK.iter).then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, new TextEncoder().encode(token)); })
+      .then(function (ct) { return { v: 1, kdf: "PBKDF2-SHA256", iter: LOCK.iter, salt: bytesB64(salt), iv: bytesB64(iv), ct: bytesB64(new Uint8Array(ct)), at: new Date().toISOString() }; });
+  }
+  function lockOpen(pw, o) {
+    return pwKey(pw, b64Bytes(o.salt), o.iter || LOCK.iter)
+      .then(function (k) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64Bytes(o.iv) }, k, b64Bytes(o.ct)); })
+      .then(function (b) { return new TextDecoder().decode(b); });
+  }
+  function lockPath() { return SYNC.dir + "/lock.json"; }
+  function loadLock() {
+    var path = lockPath();
+    var get = SYNC.key ? rawGet(path) :
+      fetch("https://api.github.com/repos/" + SYNC.repo + "/contents/" + path + "?ref=" + SYNC.branch, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" })
+        .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error("api " + r.status); return r.text(); })
+        .catch(function () { return rawGet(path); });   /* GitHub's hourly limit: use the branch copy */
+    return get.then(function (t) { var o = t ? JSON.parse(t) : null; LOCK.obj = o && o.ct ? o : null; LOCK.loaded = true; return LOCK.obj; })
+      .catch(function () { LOCK.loaded = true; return LOCK.obj; });
+  }
+  function savePassword(pw) {
+    if (!SYNC.key) return Promise.reject(new Error("not connected"));
+    return lockMake(pw, SYNC.key).then(function (o) {
+      return gh("/contents/" + lockPath() + "?ref=" + SYNC.branch, { ok404: true }).then(function (cur) {
+        var body = { message: "Store password changed", content: b64enc(JSON.stringify(o)), branch: SYNC.branch };
+        if (cur && cur.sha) body.sha = cur.sha;
+        return gh("/contents/" + lockPath(), { method: "PUT", body: body });
+      }).then(function () { LOCK.obj = o; LOCK.loaded = true; });
+    });
+  }
+  function unlockWith(pw) {
+    var had = LOCK.obj;
+    return loadLock().then(function (o) {   /* always the current lock, in case the password was just changed */
+      o = o || had;
+      if (!o) return { ok: false, msg: "No store password has been set up yet." };
+      return lockOpen(pw, o).then(function (token) {
+        return connectKey(token).then(function (ok) {
+          return ok ? { ok: true } : { ok: false, msg: SYNC.err && /reach GitHub/.test(SYNC.err) ? SYNC.err : "The password is right, but the sync key it unlocks has stopped working. Someone needs to set the store password again from a computer that is still syncing." };
+        });
+      }, function () { return { ok: false, msg: "That password isn't right. Check it and try again." }; });
+    });
+  }
+  function promptSkipped() { try { return sessionStorage.getItem("gg-menu-pw-later") === "1"; } catch (e) { return false; } }
+  function maybePrompt() {
+    if (SYNC.key || document.body.classList.contains("mgr") || promptSkipped() || $("#smodal")) return;
+    loadLock().then(function (o) { if (o && !SYNC.key && !promptSkipped() && !$("#smodal")) showSyncPanel(true); });
+  }
+  function showSyncPanel(asPrompt) {
     var m = $("#smodal");
     if (!m) { m = document.createElement("div"); m.className = "modal pm"; m.id = "smodal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Sharing between computers"); document.body.appendChild(m); }
-    var h = '<div class="pm-box sy"><div class="pm-h">Sharing between computers<button class="btn small" type="button" data-act="syClose">Close</button></div>';
+    if (asPrompt !== undefined) m.dataset.prompt = asPrompt ? "1" : "";
+    var prompt = m.dataset.prompt === "1" && !SYNC.key;
+    var h = '<div class="pm-box sy"><div class="pm-h">' + (prompt ? "Sync this computer?" : "Sharing between computers") +
+      (prompt ? "" : '<button class="btn small" type="button" data-act="syClose">Close</button>') + "</div>";
     if (SYNC.key) {
-      h += "<p>This computer is <b>connected</b>. Changes here go to every connected computer within about 20 seconds, and changes from them show up here on their own.</p>" +
+      h += "<p>This computer is <b>syncing</b>. Changes here go to the other syncing computers within about 20 seconds, and their changes show up here on their own.</p>" +
         (SYNC.err ? '<p class="sy-err">' + esc(SYNC.err) + "</p>" : "") +
-        "<p>To connect another work computer, send it this setup link and open it there once. Treat the link like a password: anyone with it can change the menus.</p>" +
-        '<div class="pm-act"><button class="btn primary" type="button" data-act="syCopy">Copy setup link</button><button class="btn" type="button" data-act="syNow">Sync now</button>' +
-        '<button class="btn danger" type="button" data-act="syOff" data-confirm="1">Disconnect this computer</button></div>' +
+        '<div class="sy-sec"><b>Store password</b><p>' + (LOCK.obj ? "A store password is set" + (LOCK.obj.at ? " (changed " + esc(new Date(LOCK.obj.at).toLocaleDateString([], { month: "short", day: "numeric" })) + ")" : "") + ". Staff type it once on each store computer to start syncing it." : "No store password yet. Set one, then staff type it once on each store computer to start syncing it.") + "</p>" +
+        '<div class="pm-act"><input class="in" id="syPwNew" type="text" autocomplete="off" spellcheck="false" placeholder="' + (LOCK.obj ? "New store password" : "Store password") + '" style="flex:1;min-width:220px"><button class="btn primary" type="button" data-act="sySetPw">' + (LOCK.obj ? "Change password" : "Set password") + "</button></div>" +
+        '<p class="sy-small">Capital letters don\'t matter. Use at least 8 characters and something hard to guess, like three words. Changing it later doesn\'t stop computers that already sync.</p>' +
+        (SYNC.pwMsg ? '<p class="' + (SYNC.pwErr ? "sy-err" : "sy-ok") + '">' + esc(SYNC.pwMsg) + "</p>" : "") + "</div>" +
+        '<div class="pm-act"><button class="btn" type="button" data-act="syNow">Sync now</button><button class="btn" type="button" data-act="syCopy">Copy setup link</button>' +
+        '<button class="btn danger" type="button" data-act="syOff" data-confirm="1">Stop syncing this computer</button></div>' +
         '<p class="sy-small">Shared in the <b>' + esc(SYNC.repo) + "</b> repo, branch <b>" + SYNC.branch + "</b>. Last synced " + (SYNC.last ? new Date(SYNC.last).toLocaleString() : "not yet") + ".</p>";
     } else {
-      h += (SYNC.mode === "follow" ? "<p>This computer <b>gets updates</b> from the shared menu, but its own changes stay here. Connect it so its changes are shared too.</p>" : "<p>Connect this computer so menu changes are shared with every other connected computer automatically.</p>") +
-        "<p>The easiest way: open the <b>setup link</b> from a computer that is already connected. Or paste the sync key here:</p>" +
-        '<div class="pm-act"><input class="in" id="syKey" type="password" autocomplete="off" spellcheck="false" placeholder="Sync key (starts with github_pat_)" style="flex:1;min-width:240px"><button class="btn primary" type="button" data-act="syConnect">Connect</button></div>' +
-        (SYNC.err ? '<p class="sy-err">' + esc(SYNC.err) + "</p>" : "") +
-        '<p class="sy-small">Making the key (once, on GitHub): <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">new fine-grained token</a>, Expiration: No expiration, Repository access: Only select repositories → ' + esc(SYNC.repo.split("/")[1]) + ", Repository permissions → Contents: Read and write. Generate, copy, paste above.</p>";
+      h += "<p>Enter the store password to share this computer's menu changes with the other stores.</p>" +
+        "<p>" + (prompt ? "Not now? This computer still gets menu updates from the other stores, but changes made here stay on this computer." : (SYNC.mode === "follow" ? "Right now this computer <b>gets updates</b>, but changes made here stay on this computer." : "Right now this computer isn't syncing.")) + "</p>" +
+        '<div class="pm-act"><input class="in" id="syPw" type="password" autocomplete="off" spellcheck="false" placeholder="Store password" style="flex:1;min-width:220px"><button class="btn primary" type="button" data-act="syUnlock">Start syncing</button></div>' +
+        (SYNC.pwMsg ? '<p class="sy-err">' + esc(SYNC.pwMsg) + "</p>" : SYNC.err ? '<p class="sy-err">' + esc(SYNC.err) + "</p>" : "") +
+        (prompt ? '<div class="pm-act"><button class="btn" type="button" data-act="syLater">Not now</button></div>' : "") +
+        '<details class="sy-adv"><summary>Use a sync key instead</summary><div class="pm-act"><input class="in" id="syKey" type="password" autocomplete="off" spellcheck="false" placeholder="Sync key (starts with github_pat_)" style="flex:1;min-width:220px"><button class="btn" type="button" data-act="syConnect">Connect</button></div>' +
+        '<p class="sy-small">Making a key (once, on GitHub): <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">new fine-grained token</a>, Expiration: No expiration, Repository access: Only select repositories → ' + esc(SYNC.repo.split("/")[1]) + ", Repository permissions → Contents: Read and write.</p></details>";
     }
     m.innerHTML = h + "</div>";
   }
   function connectKey(k) {
     k = String(k || "").trim(); if (!k) return Promise.resolve(false);
-    SYNC.key = k; SYNC.head = ""; SYNC.err = "";
+    SYNC.key = k; SYNC.head = ""; SYNC.err = ""; SYNC.connecting = true;
     try { localStorage.setItem(SYNC.LS.key, k); } catch (e) {}
     startPolling();
     return syncNow().then(function () {
-      if (SYNC.mode === "error") {   /* GitHub turned the key down: don't keep it */
+      SYNC.connecting = false;
+      if (!SYNC.key || SYNC.mode === "error") {   /* GitHub turned the key down: don't keep it */
         SYNC.key = ""; SYNC.head = ""; SYNC.dirty = {};
         try { localStorage.removeItem(SYNC.LS.key); } catch (e) {}
         syncSaveMeta(); startPolling(); setSyncMode("off");
@@ -1144,6 +1271,137 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     try { localStorage.removeItem(SYNC.LS.key); } catch (e) {}
     syncSaveMeta(); startPolling(); setSyncMode("off"); syncNow();
   }
+
+  /* ---------------- order list ("What's out") ----------------
+     Read-only view of every store's stock, read fresh from the shared copy in the repo.
+     Needs no sync key: the repo is public. Open with …/GG-Menu/#order for the manager-only page. */
+  var CATS = [["hash", "Hash holes"], ["preroll", "Pre-rolls"], ["gold", "Gold label"], ["flower", "Flower (3.5g)"], ["gram", "1 gram bags"]];
+  var REPORT = { data: {}, at: {}, src: {}, loaded: false, loading: false, err: "", t: 0, all: false };
+  function catOf(tv, sc) {
+    var t = ((sc.title || "") + " " + (tv.title || "") + " " + (sc.role || "")).toLowerCase();
+    if (sc.role === "gram" || (tv.kind === "flower" && sc.role === "b")) return "gram";
+    if (/hash/.test(t)) return "hash";
+    if (/pre-?roll|\bpre\b/.test(t)) return "preroll";
+    if (/gold/.test(t)) return "gold";
+    if (/flower/.test(t) || tv.kind === "flower") return "flower";
+    return "x:" + secLabel(tv, sc);
+  }
+  function catLabel(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i][1]; return c.slice(2); }
+  function reportStore(k) { return REPORT.data[k] || state.stores[k]; }
+  /* { cat: { nameKey: { name, type, st: { clt: "out"|"in" } } } } in menu order */
+  function buildMatrix() {
+    var cats = {}, order = [];
+    STORE_ORDER.forEach(function (k) {
+      var s = reportStore(k); if (!s) return;
+      s.tvs.forEach(function (tv) { tv.sections.forEach(function (sc) {
+        var c = catOf(tv, sc);
+        if (!cats[c]) { cats[c] = { rows: {}, keys: [] }; order.push(c); }
+        sc.items.forEach(function (i) {
+          var nk = String(i.name || "").trim().toLowerCase(); if (!nk) return;
+          var r = cats[c].rows[nk];
+          if (!r) { r = cats[c].rows[nk] = { name: i.name.trim(), type: i.type || "", st: {} }; cats[c].keys.push(nk); }
+          if (!r.type && i.type) r.type = i.type;
+          r.st[k] = r.st[k] === "out" || i.out ? "out" : "in";
+        });
+      }); });
+    });
+    var known = CATS.map(function (c) { return c[0]; });
+    order.sort(function (a, b) { var x = known.indexOf(a), y = known.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+    return order.map(function (c) {
+      var rows = cats[c].keys.map(function (nk) { var r = cats[c].rows[nk]; r.outs = STORE_ORDER.filter(function (k) { return r.st[k] === "out"; }).length; return r; });
+      return { cat: c, label: catLabel(c), rows: rows };
+    });
+  }
+  function whenText(iso) {
+    if (!iso) return "";
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var mins = Math.round((Date.now() - d) / 60000), rel = mins < 1 ? "just now" : mins < 60 ? mins + " min ago" : mins < 1440 ? Math.round(mins / 60) + " hr ago" : Math.round(mins / 1440) + " days ago";
+    return d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " (" + rel + ")";
+  }
+  function viewOrder() {
+    var R = REPORT, mgr = document.body.classList.contains("mgr");
+    var h = '<div class="ord-top"><div><h2 class="h">What\'s out</h2><p class="lede">Sold-out strains at every store, read from the live menus. When staff tap <b>Sold out</b> on a store computer, it shows up here within a minute or two.</p></div>' +
+      '<div class="ord-act"><button class="btn small" type="button" data-act="ordRefresh">' + (R.loading ? "Checking…" : "Refresh") + "</button>" +
+      '<button class="btn small" type="button" data-act="ordCopy">Copy list</button><button class="btn small" type="button" data-act="ordPrint">Print</button>' +
+      (mgr ? "" : '<button class="btn small" type="button" data-act="ordLink" title="A read-only link for managers. No sync key needed.">Copy manager link</button>') + "</div></div>";
+    h += '<p class="ord-note' + (R.err ? " warn" : "") + '">' + (R.err ? esc(R.err) : R.loaded ? "Checked " + new Date(R.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ". Updates on its own every 2 minutes." : "Getting the latest stock…") + "</p>";
+    if (!R.loaded && !R.err) return h;
+    var groups = buildMatrix();
+    h += '<div class="ord-stores">' + STORE_ORDER.map(function (k) {
+      var s = reportStore(k), n = 0, tot = 0;
+      s.tvs.forEach(function (tv) { tv.sections.forEach(function (sc) { sc.items.forEach(function (i) { tot++; if (i.out) n++; }); }); });
+      return '<div class="ord-card"><span class="nm">' + esc(s.name) + '</span><span class="big' + (n ? " has" : "") + '">' + n + '</span><span class="lb">sold out of ' + tot + "</span>" +
+        "<small>" + (R.src[k] === "shared" ? "Last update " + esc(whenText(R.at[k])) : "Not shared yet. This computer's copy.") + "</small></div>";
+    }).join("") + "</div>";
+    h += '<div class="ord-tog"><button class="btn small" type="button" data-act="ordAll" aria-pressed="' + R.all + '">' + (R.all ? "Show sold-out only" : "Show every strain") + "</button></div>";
+    var body = "", any = false;
+    groups.forEach(function (g) {
+      var rows = g.rows.filter(function (r) { return R.all || r.outs > 0; });
+      if (!rows.length) return;
+      any = true;
+      if (!R.all) rows = rows.slice().sort(function (a, b) { return b.outs - a.outs; });
+      body += '<tbody><tr class="g"><th colspan="' + (STORE_ORDER.length + 1) + '">' + esc(g.label) + "</th></tr>" + rows.map(function (r) {
+        return '<tr><td class="sn">' + esc(r.name) + (r.type ? ' <span class="tyb' + tyCls(r.type) + '">' + esc(r.type) + "</span>" : "") + "</td>" +
+          STORE_ORDER.map(function (k) { var v = r.st[k]; return v === "out" ? '<td class="c-out">Out</td>' : v === "in" ? '<td class="c-in">In</td>' : '<td class="c-na" title="Not on this store\'s menu">–</td>'; }).join("") + "</tr>";
+      }).join("") + "</tbody>";
+    });
+    if (!any) return h + '<p class="ord-empty">Nothing is sold out at any store right now.</p>';
+    return h + '<div class="ord-tw"><table class="ord-t"><thead><tr><th>Strain</th>' + STORE_ORDER.map(function (k) { return "<th>" + esc(reportStore(k).name) + "</th>"; }).join("") + "</tr></thead>" + body + "</table></div>";
+  }
+  function orderText() {
+    return STORE_ORDER.map(function (k) {
+      var s = reportStore(k), by = {}, order = [];
+      s.tvs.forEach(function (tv) { tv.sections.forEach(function (sc) {
+        var c = catOf(tv, sc);
+        sc.items.forEach(function (i) { if (!i.out || !i.name) return; if (!by[c]) { by[c] = []; order.push(c); } if (by[c].indexOf(i.name) < 0) by[c].push(i.name); });
+      }); });
+      var head = s.name + " – sold out" + (REPORT.src[k] === "shared" && REPORT.at[k] ? " (last update " + whenText(REPORT.at[k]).replace(/ \(.*\)$/, "") + ")" : "");
+      return head + "\n" + (order.length ? order.map(function (c) { return "  " + catLabel(c) + ": " + by[c].join(", "); }).join("\n") : "  Nothing sold out");
+    }).join("\n\n");
+  }
+  function showOrder() { if (ui.tab !== "order") return; var y = window.scrollY; $("#view").innerHTML = viewOrder(); window.scrollTo(0, y); }
+  function loadReport() {
+    if (REPORT.loading) return;
+    REPORT.loading = true; showOrder();
+    var api = "https://api.github.com/repos/" + SYNC.repo, h = { Accept: "application/vnd.github+json" };
+    if (SYNC.key) h.Authorization = "Bearer " + SYNC.key;
+    /* one API call for the latest commit, then the files by commit id: always fresh, and the files don't count against GitHub's hourly limit */
+    fetch(api + "/git/ref/heads/" + SYNC.branch, { headers: h, cache: "no-store" })
+      .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error("ref " + r.status); return r.json().then(function (j) { return j.object.sha; }); })
+      .catch(function () { return SYNC.branch; })   /* limit hit or offline: the branch copy (may be a few minutes behind) */
+      .then(function (ref) {
+        if (ref === null) return STORE_ORDER.map(function () { return null; });
+        return Promise.all(STORE_ORDER.map(function (k) {
+          return fetch("https://raw.githubusercontent.com/" + SYNC.repo + "/" + ref + "/" + storePath(k), { cache: "no-store" })
+            .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error("raw " + r.status); return r.json(); })
+            .catch(function () { return undefined; });
+        }));
+      })
+      .then(function (list) {
+        var failed = 0;
+        list.forEach(function (o, n) {
+          var k = STORE_ORDER[n];
+          if (o === undefined) { failed++; return; }   /* keep what we had */
+          var d = o && o.data && normStore(clone(o.data), makeDefault().stores[k]);
+          if (d) { REPORT.data[k] = d; REPORT.at[k] = o.at || ""; REPORT.src[k] = "shared"; }
+          else { delete REPORT.data[k]; REPORT.src[k] = "local"; }
+        });
+        REPORT.err = failed === STORE_ORDER.length ? "Couldn't reach GitHub just now. Showing the last stock this page had." : "";
+        REPORT.t = Date.now();
+      })
+      .then(function () { REPORT.loading = false; REPORT.loaded = true; showOrder(); });
+  }
+  setInterval(function () { if (ui.tab === "order" && document.visibilityState === "visible") loadReport(); }, 120000);
+  document.addEventListener("visibilitychange", function () { if (ui.tab === "order" && document.visibilityState === "visible" && Date.now() - REPORT.t > 30000) loadReport(); });
+  function applyHash() {
+    var mgr = location.hash === "#order";
+    document.body.classList.toggle("mgr", mgr);
+    if (mgr) ui.tab = "order";
+    $(".brand").textContent = mgr ? "Green Gyft · What's out" : "Menu Board";
+    document.title = mgr ? "What's out · Green Gyft" : "Peak Menu Board";
+    return mgr;
+  }
+  window.addEventListener("hashchange", function () { if (/^#sync=/.test(location.hash)) return; applyHash(); render(); });
 
   /* ---------------- export ---------------- */
   function showModal(blob) {
@@ -1347,7 +1605,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   var armTimers = new WeakMap();
   document.addEventListener("click", function (e) {
     if (e.target.id === "pmodal") { closePicker(); return; }
-    if (e.target.id === "smodal") { e.target.remove(); return; }
+    if (e.target.id === "smodal") { if (e.target.dataset.prompt !== "1" || SYNC.key) e.target.remove(); return; }
     var t = e.target.closest("[data-act]"); if (!t) return;
     var act = t.dataset.act;
     if (act === "photo") { openPicker(t.dataset.sid, t.dataset.iid); return; }
@@ -1356,8 +1614,39 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     if (act === "pmPick") { setPhoto(t.dataset.key); return; }
     if (act === "pmNone") { setPhoto(""); return; }
     if (act === "pmUse") { useCrop(); return; }
-    if (act === "sync") { showSyncPanel(); return; }
-    if (act === "syClose") { var sm = $("#smodal"); if (sm) sm.remove(); return; }
+    if (act === "ordRefresh") { loadReport(); return; }
+    if (act === "ordAll") { REPORT.all = !REPORT.all; showOrder(); return; }
+    if (act === "ordPrint") { window.print(); return; }
+    if (act === "ordCopy" || act === "ordLink") {
+      var txt = act === "ordCopy" ? orderText() : location.origin + location.pathname + "#order";
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () {
+        setStatus(act === "ordCopy" ? "Sold-out list copied. Paste it into a text or email." : "Manager link copied. Anyone with it can see stock but can't change anything.");
+      }, function () { window.prompt("Copy this:", txt); });
+      return;
+    }
+    if (act === "sync") { SYNC.pwMsg = ""; if (!LOCK.loaded) loadLock().then(function () { if ($("#smodal")) showSyncPanel(); }); showSyncPanel(false); return; }
+    if (act === "syLater") { try { sessionStorage.setItem("gg-menu-pw-later", "1"); } catch (x) {} SYNC.pwMsg = ""; var lm = $("#smodal"); if (lm) lm.remove(); setStatus("Not syncing. Changes on this computer stay here. Tap Not syncing at the top to enter the password later."); return; }
+    if (act === "syUnlock") {
+      var pw = $("#syPw") && $("#syPw").value;
+      if (!normPw(pw)) { $("#syPw").focus(); return; }
+      t.disabled = true; t.textContent = "Checking…"; SYNC.unlocking = true;
+      unlockWith(pw).then(function (r) {
+        SYNC.unlocking = false;
+        if (r.ok) { SYNC.pwMsg = ""; var um = $("#smodal"); if (um) um.remove(); setStatus("This computer is syncing now. Changes here go to the other stores on their own."); }
+        else { SYNC.pwMsg = r.msg; showSyncPanel(); var f = $("#syPw"); if (f) f.focus(); }
+      });
+      return;
+    }
+    if (act === "sySetPw") {
+      var np = $("#syPwNew") && $("#syPwNew").value;
+      if (normPw(np).length < 8) { SYNC.pwMsg = "Use at least 8 characters."; SYNC.pwErr = true; showSyncPanel(); return; }
+      t.disabled = true; t.textContent = "Saving…";
+      savePassword(np).then(function () { SYNC.pwMsg = "Store password saved. Staff can type it on any store computer to start syncing."; SYNC.pwErr = false; setStatus("Store password saved."); },
+        function () { SYNC.pwMsg = "Couldn't save the password to GitHub. Check the internet connection and try again."; SYNC.pwErr = true; })
+        .then(function () { if ($("#syPwNew")) $("#syPwNew").value = ""; showSyncPanel(); });
+      return;
+    }
+    if (act === "syClose") { var sm = $("#smodal"); if (sm) sm.remove(); SYNC.pwMsg = ""; return; }
     if (act === "syNow") { SYNC.head = ""; syncNow(); return; }
     if (act === "syCopy") {
       var link = setupLink();
@@ -1427,8 +1716,8 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && pick) closePicker();
-    else if (e.key === "Escape" && $("#smodal")) $("#smodal").remove();
-    if (e.key === "Enter" && e.target.id === "syKey") { var c = document.querySelector('[data-act="syConnect"]'); if (c) c.click(); }
+    else if (e.key === "Escape" && $("#smodal")) { if ($("#smodal").dataset.prompt === "1" && !SYNC.key) { var l = document.querySelector('[data-act="syLater"]'); if (l) l.click(); } else $("#smodal").remove(); }
+    if (e.key === "Enter" && /^sy(Key|Pw|PwNew)$/.test(e.target.id)) { var c = document.querySelector('[data-act="' + { syKey: "syConnect", syPw: "syUnlock", syPwNew: "sySetPw" }[e.target.id] + '"]'); if (c) c.click(); }
   });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") syncNow(); });
   window.addEventListener("online", function () { syncNow(); });
@@ -1441,6 +1730,7 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
     if (saved) { var p = normalize(JSON.parse(saved)); if (p) state = p; }
   } catch (e) {}
   syncLoadMeta();
+  applyHash();
   var hashKey = /^#sync=(.+)$/.exec(location.hash);
   if (hashKey) {   /* setup link: save the key, then take it out of the address bar */
     SYNC.key = decodeURIComponent(hashKey[1]).trim();
@@ -1453,7 +1743,8 @@ p.lede { margin: 0 0 18px; color: var(--muted); max-width: 66ch; }
   /* photos first (sending needs them), then start syncing */
   pdbLoadAll().then(function (all) { var n = Object.keys(all).length; Object.assign(UPH, all); if (n) render(); }).catch(function () {})
     .then(function () { startPolling(); return syncNow(); })
-    .then(function () { if (SYNC.key && !SYNC.err) setStatus(hashKey ? "This computer is connected. Menu changes now sync on their own." : "Up to date with the other computers."); });
+    .then(function () { if (SYNC.key && !SYNC.err) setStatus(hashKey ? "This computer is connected. Menu changes now sync on their own." : "Up to date with the other computers."); })
+    .then(function () { if (SYNC.key) loadLock(); else maybePrompt(); });
   window.__menu = { posterHTML: posterHTML, state: function () { return state; }, ui: ui, render: render, exportOne: exportOne, renderPng: renderPng, sync: SYNC, syncNow: syncNow, merge3: merge3 };
 })();
 </script>
